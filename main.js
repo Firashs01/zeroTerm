@@ -845,7 +845,8 @@ function createWindow() {
     minWidth: 1040,
     minHeight: 700,
     backgroundColor: '#0f172a',
-    title: 'OpenCode Studio',
+    title: 'zeroTerm',
+    icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

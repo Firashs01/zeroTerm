@@ -1,10 +1,10 @@
 {
-  "name": "opencode-studio",
-  "productName": "OpenCode Studio",
+  "name": "zeroterm",
+  "productName": "zeroTerm",
   "version": "1.0.0",
   "description": "Prompt-Free Action-Driven Desktop GUI for OpenCode CLI and Smart Project Runner",
   "main": "main.js",
-  "author": "OpenCode Studio Team",
+  "author": "zeroTerm Team",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -15,8 +15,8 @@
   "config": {
     "forge": {
       "packagerConfig": {
-        "name": "opencode-studio",
-        "executableName": "opencode-studio",
+        "name": "zeroterm",
+        "executableName": "zeroterm",
         "icon": "assets/icon",
         "asar": true,
         "prune": true
@@ -26,7 +26,10 @@
           "name": "@electron-forge/maker-deb",
           "config": {
             "options": {
-              "maintainer": "OpenCode Studio <support@opencode.ai>",
+              "name": "zeroterm",
+              "productName": "zeroTerm",
+              "icon": "assets/icon.png",
+              "maintainer": "zeroTerm <support@opencode.ai>",
               "homepage": "https://opencode.ai",
               "categories": [
                 "Development",

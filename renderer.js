@@ -1211,13 +1211,13 @@
     });
 
     elements.btnRestartProject.addEventListener('click', async () => {
-      appendProjectLog('system', '\n🔄 [OpenCode Studio] Restarting server process...\n', Date.now());
+      appendProjectLog('system', '\n🔄 [zeroTerm] Restarting server process...\n', Date.now());
       await window.electronAPI.restartProject();
     });
 
     elements.btnStopProject.addEventListener('click', async () => {
       await window.electronAPI.stopProject();
-      appendProjectLog('system', '\n🛑 [OpenCode Studio] Sent SIGTERM to server process.\n', Date.now());
+      appendProjectLog('system', '\n🛑 [zeroTerm] Sent SIGTERM to server process.\n', Date.now());
     });
 
     // Delegate copy buttons in code blocks
