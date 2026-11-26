@@ -1,0 +1,65 @@
+{
+  "name": "opencode-studio",
+  "productName": "OpenCode Studio",
+  "version": "1.0.0",
+  "description": "Prompt-Free Action-Driven Desktop GUI for OpenCode CLI and Smart Project Runner",
+  "main": "main.js",
+  "author": "OpenCode Studio Team",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "package": "electron-forge package",
+    "make": "electron-forge make"
+  },
+  "config": {
+    "forge": {
+      "packagerConfig": {
+        "name": "opencode-studio",
+        "executableName": "opencode-studio",
+        "icon": "assets/icon",
+        "asar": true,
+        "prune": true
+      },
+      "makers": [
+        {
+          "name": "@electron-forge/maker-deb",
+          "config": {
+            "options": {
+              "maintainer": "OpenCode Studio <support@opencode.ai>",
+              "homepage": "https://opencode.ai",
+              "categories": [
+                "Development",
+                "Utility"
+              ],
+              "description": "Prompt-Free Action-Driven Desktop GUI for OpenCode CLI",
+              "section": "devel",
+              "priority": "optional",
+              "depends": [
+                "libc6",
+                "libgtk-3-0",
+                "libnotify4",
+                "libnss3",
+                "libxss1",
+                "libasound2",
+                "libsecret-1-0"
+              ]
+            }
+          }
+        },
+        {
+          "name": "@electron-forge/maker-zip",
+          "platforms": [
+            "linux"
+          ]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.5.0",
+    "@electron-forge/maker-deb": "^7.5.0",
+    "@electron-forge/maker-zip": "^7.5.0",
+    "electron": "^33.2.1"
+  }
+}

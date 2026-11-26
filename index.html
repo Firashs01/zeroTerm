@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenCode Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark-theme">
+  <!-- Top Application Command Bar -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+          <line x1="14" y1="4" x2="10" y2="20" stroke="currentColor"></line>
+        </svg>
+        <span class="brand-name">OpenCode</span>
+        <span class="brand-badge">Studio</span>
+      </div>
+
+      <div class="active-project-pill" id="active-project-pill" title="No project folder selected">
+        <span class="status-dot" id="project-workspace-dot"></span>
+        <span class="project-pill-label" id="project-pill-label">No folder opened</span>
+      </div>
+    </div>
+
+    <!-- Center: Model Selector & Global Workflow Status -->
+    <div class="header-center">
+      <div class="model-picker-bar">
+        <label for="model-select" class="control-label">Model:</label>
+        <div class="select-wrapper">
+          <select id="model-select" class="model-dropdown">
+            <option value="">Discovering free models...</option>
+          </select>
+        </div>
+        <button id="btn-refresh-models" class="btn-icon" title="Refresh available free models from CLI, configs & Ollama">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+        <input type="text" id="custom-model-input" class="custom-model-input hidden" placeholder="e.g. anthropic/claude-3-7-sonnet">
+      </div>
+    </div>
+
+    <!-- Right: CLI Status & Console Drawer Toggle -->
+    <div class="header-right">
+      <button id="btn-cli-status" class="btn btn-ghost btn-cli-pill" title="OpenCode CLI Connection Status & Settings">
+        <span class="status-dot" id="cli-status-dot"></span>
+        <span id="cli-status-label">Checking CLI...</span>
+      </button>
+
+      <button id="btn-toggle-output" class="btn btn-ghost btn-drawer-toggle" title="Toggle Live App Console (Ctrl+`)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+        <span>Console</span>
+        <span class="badge" id="output-badge">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Studio Layout -->
+  <div class="app-layout">
+    <!-- Left Sidebar: Workspace & File Tree -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button id="btn-select-folder" class="btn btn-primary btn-select-folder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>Select Project Folder</span>
+        </button>
+      </div>
+
+      <!-- Quick-switch Recent Projects -->
+      <div class="sidebar-section recent-section">
+        <div class="section-title-row">
+          <span class="section-title">Recent Projects</span>
+        </div>
+        <select id="recent-projects-select" class="recent-select">
+          <option value="">Switch to recent project...</option>
+        </select>
+      </div>
+
+      <!-- File Tree Explorer -->
+      <div class="sidebar-section file-tree-section">
+        <div class="section-title-row">
+          <span class="section-title">Files Explorer</span>
+          <div class="tree-actions">
+            <button id="btn-refresh-tree" class="btn-icon" title="Refresh files tree">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-input-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="file-search-input" class="file-search-input" placeholder="Filter files...">
+          <button id="btn-clear-search" class="btn-clear hidden">&times;</button>
+        </div>
+
+        <div id="file-tree-container" class="file-tree-container">
+          <div class="tree-empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <p>Open a local project folder to enable actions</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left AI Model Limit & Cooldown Timer Widget -->
+      <div class="sidebar-limit-widget" id="sidebar-limit-widget" title="Active Model Token Quota & Cooldown Tracker">
+        <div class="limit-widget-header">
+          <div class="limit-model-info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="limit-icon">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span class="limit-model-name" id="limit-model-name">opencode/big-pickle</span>
+          </div>
+          <span class="limit-status-badge ready" id="limit-status-badge">Active</span>
+        </div>
+
+        <!-- Token Rest (Remaining Tokens) Primary Display -->
+        <div class="limit-token-display">
+          <div class="token-main-row">
+            <span class="tokens-rest-number" id="token-rest-count">100,000</span>
+            <span class="tokens-rest-unit" id="token-rest-unit">tokens rest</span>
+          </div>
+          <div class="token-sub-row">
+            <span class="token-percent" id="token-rest-percent">100% available</span>
+            <span class="token-used" id="token-used-count">0 used</span>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="limit-progress-bar">
+          <div class="limit-progress-fill" id="limit-progress-fill" style="width: 100%;"></div>
+        </div>
+
+        <!-- Live Countdown Timer -->
+        <div class="limit-timer-container">
+          <div class="limit-timer-row">
+            <div class="timer-label-group">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="timer-clock-icon">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span class="timer-label" id="timer-label">Reset in:</span>
+            </div>
+            <span class="timer-val" id="timer-val">15:00</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Studio Workspace: Action Grid + Report Output (Zero Free-Text Input) -->
+    <main class="main-workspace" id="main-workspace">
+      <!-- Upper Section: The 5 Professional Workflow Cards -->
+      <section class="workflows-section">
+        <div class="workflows-header">
+          <div class="workflows-title-group">
+            <h2>Workflow Actions</h2>
+            <p>Select any engineered AI action to execute against your active codebase with zero terminal prompts.</p>
+          </div>
+          <div class="workflow-active-badge hidden" id="workflow-active-badge">
+            <span class="indicator-dot pulse"></span>
+            <span id="workflow-active-text">Executing Workflow...</span>
+          </div>
+        </div>
+
+        <div class="workflows-grid">
+          <!-- Card 1: Analyze Architecture (Live In-Memory Markdown Reader) -->
+          <div class="workflow-card" data-action="analyze_arch" id="card-analyze-arch">
+            <div class="card-top">
+              <div class="card-icon card-icon-cyan">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </div>
+              <span class="card-tag">Read-Only Audit</span>
+            </div>
+            <h3 class="card-title">Analyze Architecture</h3>
+            <p class="card-description">Reads the project in strict read-only mode, generating a live Markdown report with Mermaid diagrams and zero disk footprint.</p>
+            <div class="card-footer">
+              <span class="card-btn-label">Run Live Audit</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 2: Smart AI Run (Architecture-Aware Launch) -->
+          <div class="workflow-card card-highlight" data-action="smart_run" id="card-smart-run">
+            <div class="card-top">
+              <div class="card-icon card-icon-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+              </div>
+              <span class="card-tag tag-emerald">Smart Launch</span>
+            </div>
+            <h3 class="card-title">Smart AI Run</h3>
+            <p class="card-description">Inspects project architecture & configs, determines the exact start command, and auto-launches the live server.</p>
+            <div class="card-footer">
+              <span class="card-btn-label">Determine & Run</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 3: Code Quality & Bug Audit -->
+          <div class="workflow-card" data-action="code_audit" id="card-code-audit">
+            <div class="card-top">
+              <div class="card-icon card-icon-rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              </div>
+              <span class="card-tag tag-rose">Security & Bugs</span>
+            </div>
+            <h3 class="card-title">Code Quality & Bug Audit</h3>
+            <p class="card-description">Finds runtime bugs, security vulnerabilities, missing error handling, and bottlenecks with exact line references.</p>
+            <div class="card-footer">
+              <span class="card-btn-label">Run Audit</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 4: Explain Entry Points & Flow -->
+          <div class="workflow-card" data-action="explain_entry" id="card-explain-entry">
+            <div class="card-top">
+              <div class="card-icon card-icon-purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                </svg>
+              </div>
+              <span class="card-tag">Onboarding</span>
+            </div>
+            <h3 class="card-title">Explain Entry Points & Flow</h3>
+            <p class="card-description">Maps out bootstrapping, main entry modules, and request flow live in memory so you understand the codebase in 60 seconds.</p>
+            <div class="card-footer">
+              <span class="card-btn-label">Map Execution</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 5: Generate Notion Project Page -->
+          <div class="workflow-card" data-action="gen_notion" id="card-gen-notion">
+            <div class="card-top">
+              <div class="card-icon card-icon-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 11l3 3L22 4"></path>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+              </div>
+              <span class="card-tag tag-amber">Notion Audit</span>
+            </div>
+            <h3 class="card-title">Generate Notion Page</h3>
+            <p class="card-description">Audit Done &amp; Pending tasks into a Notion-ready page (in-memory)</p>
+            <div class="card-footer">
+              <span class="card-btn-label">Generate Notion Page</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Lower Section: Formatted AI Report & Output Viewer -->
+      <section class="report-section">
+        <div class="report-header">
+          <div class="report-title-group">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="report-icon">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <span class="report-title" id="report-title">Workflow Output</span>
+            <span class="badge report-model-badge" id="report-model-badge">opencode/big-pickle</span>
+            <span class="badge report-status-badge hidden" id="report-status-badge">Running</span>
+          </div>
+
+          <!-- View Mode Toggle Tabs (Rendered View / Raw .md Source / Raw CLI Logs) -->
+          <div class="view-mode-tabs" id="view-mode-tabs">
+            <button class="view-tab active" id="tab-rendered-view" data-view="rendered" title="Formatted Markdown & Diagrams View">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span>Rendered View</span>
+            </button>
+            <button class="view-tab" id="tab-raw-view" data-view="raw" title="Raw Markdown Source View">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+              </svg>
+              <span>Raw .md Source</span>
+            </button>
+            <button class="view-tab" id="btn-toggle-cli-logs" title="Toggle between Clean AI Response and Raw CLI Logs">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" y1="19" x2="20" y2="19"></line>
+              </svg>
+              <span>Show Raw CLI Logs</span>
+            </button>
+          </div>
+
+          <div class="report-actions">
+            <!-- Stop Agent Button -->
+            <button id="btn-stop-agent" class="btn btn-danger btn-sm hidden" title="Stop active OpenCode execution">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="6" width="12" height="12"></rect>
+              </svg>
+              <span>Stop Agent</span>
+            </button>
+
+            <!-- Send to Notion Button (Visible when AI response completes) -->
+            <button id="btn-push-notion" class="btn btn-primary btn-sm hidden" title="Export clean AI response to Notion">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+                <polyline points="7 9 12 4 17 9"></polyline>
+                <line x1="12" y1="4" x2="12" y2="16"></line>
+              </svg>
+              <span>Send to Notion</span>
+            </button>
+
+            <!-- Copy Report -->
+            <button id="btn-copy-report" class="btn btn-ghost btn-sm" title="Copy Notion-formatted Markdown to clipboard">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy for Notion</span>
+            </button>
+
+            <!-- Clear Report -->
+            <button id="btn-clear-report" class="btn btn-ghost btn-sm" title="Clear report viewer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Markdown Output Container -->
+        <div class="report-body" id="report-body">
+          <div class="report-placeholder" id="report-placeholder">
+            <div class="placeholder-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polygon points="12 8 8 12 12 16 16 12 12 8"></polygon>
+              </svg>
+            </div>
+            <h3>No Workflow Executed Yet</h3>
+            <p>Select any workflow card above to analyze architecture, audit code quality, or smart-launch this project with zero terminal commands.</p>
+          </div>
+          <!-- Rendered View (Formatted Headings, Tables, Code, Mermaid Diagrams) -->
+          <div class="markdown-body hidden" id="report-markdown-content"></div>
+          <!-- Raw .md Source View -->
+          <div class="raw-markdown-body hidden" id="report-raw-content">
+            <pre class="raw-markdown-pre"><code id="raw-markdown-code"></code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Collapsible Live App Console Drawer -->
+    <section class="output-drawer collapsed" id="output-drawer">
+      <div class="drawer-header" id="drawer-header">
+        <div class="drawer-header-left">
+          <button id="btn-collapse-toggle" class="drawer-toggle-btn" title="Expand/Collapse Console">
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="terminal-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+            <span>Live App Console</span>
+          </div>
+          <span class="drawer-command-badge" id="drawer-command-badge">No active process</span>
+          <span class="drawer-status-pill" id="drawer-status-pill">
+            <span class="indicator-dot" id="drawer-status-dot"></span>
+            <span id="drawer-status-text">Idle</span>
+          </span>
+        </div>
+
+        <div class="drawer-header-right">
+          <!-- Open in Browser Button -->
+          <button id="btn-open-browser" class="btn btn-browser btn-sm" disabled title="Open running app in default browser">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span id="btn-browser-label">Open in Browser</span>
+          </button>
+
+          <!-- Restart Project Button -->
+          <button id="btn-restart-project" class="btn btn-ghost btn-sm" disabled title="Restart running server">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span>Restart</span>
+          </button>
+
+          <!-- Stop Project Button -->
+          <button id="btn-stop-project" class="btn btn-danger btn-sm hidden" title="Stop running server">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="6" width="12" height="12"></rect>
+            </svg>
+            <span>Stop</span>
+          </button>
+
+          <button id="btn-autoscroll" class="btn-drawer-action active" title="Toggle Auto-Scroll">
+            <span>Auto-Scroll</span>
+          </button>
+          <button id="btn-clear-logs" class="btn-drawer-action" title="Clear console logs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Clear</span>
+          </button>
+          <button id="btn-expand-drawer" class="btn-drawer-action" title="Toggle Full Height">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="drawer-body">
+        <div class="terminal-logs" id="terminal-logs">
+          <div class="log-placeholder">Click "Smart AI Run" to inspect and auto-launch this project in the live console.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Read-Only File Preview Modal -->
+  <div class="modal-backdrop hidden" id="file-preview-modal">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="modal-file-icon">
+            <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+            <polyline points="13 2 13 9 20 9"></polyline>
+          </svg>
+          <span class="modal-filename" id="modal-filename">filename.js</span>
+          <span class="modal-filesize" id="modal-filesize">0 KB</span>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-copy-preview" class="btn btn-ghost btn-sm" title="Copy file content">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy</span>
+          </button>
+          <button id="btn-close-modal" class="btn-icon btn-close" title="Close Preview (Esc)">
+            &times;
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="code-viewer-container">
+          <div class="code-gutter" id="modal-code-gutter"></div>
+          <pre class="code-content"><code id="modal-code-content"></code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OpenCode CLI Connection & Configuration Modal -->
+  <div class="modal-backdrop hidden" id="cli-settings-modal">
+    <div class="modal-window cli-modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="modal-file-icon">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+            <line x1="14" y1="4" x2="10" y2="20" stroke="currentColor"></line>
+          </svg>
+          <span class="modal-filename">OpenCode CLI Connection & Setup</span>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-cli-modal" class="btn-icon btn-close" title="Close (Esc)">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-body cli-modal-body">
+        <div class="cli-info-section">
+          <h3>Connection Status</h3>
+          <div class="cli-status-card" id="cli-status-card">
+            <div class="cli-card-row">
+              <span class="cli-card-label">Status:</span>
+              <span class="cli-badge" id="cli-detail-status">Checking...</span>
+            </div>
+            <div class="cli-card-row">
+              <span class="cli-card-label">Binary Path:</span>
+              <code class="cli-code-val" id="cli-detail-path">Not detected</code>
+            </div>
+            <div class="cli-card-row">
+              <span class="cli-card-label">Version:</span>
+              <span id="cli-detail-version">-</span>
+            </div>
+            <div class="cli-card-row">
+              <span class="cli-card-label">Config File:</span>
+              <code class="cli-code-val" id="cli-detail-config">~/.config/opencode/opencode.jsonc</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="cli-info-section">
+          <h3>Install OpenCode CLI (If Not Installed)</h3>
+          <p class="cli-help-text">Run either command in your Linux Mint terminal to install OpenCode CLI globally:</p>
+          <div class="cli-cmd-box">
+            <code>npm install -g opencode-ai</code>
+            <button class="code-copy-btn" data-code="npm install -g opencode-ai">
+              <span>Copy</span>
+            </button>
+          </div>
+          <div class="cli-cmd-box">
+            <code>curl -fsSL https://opencode.ai/install.sh | bash</code>
+            <button class="code-copy-btn" data-code="curl -fsSL https://opencode.ai/install.sh | bash">
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cli-info-section">
+          <h3>Custom Executable Override</h3>
+          <p class="cli-help-text">If <code>opencode</code> is located in a custom path, specify it below:</p>
+          <div class="custom-bin-row">
+            <input type="text" id="custom-bin-path-input" class="custom-bin-input" placeholder="e.g. /home/user/.local/bin/opencode">
+            <button id="btn-browse-bin" class="btn btn-ghost btn-sm">Browse...</button>
+            <button id="btn-save-bin" class="btn btn-primary btn-sm">Save & Test</button>
+          </div>
+        </div>
+
+        <div class="cli-info-section">
+          <h3>Free Models & Local Providers</h3>
+          <ul class="cli-tips-list">
+            <li><strong>Free Models (Default):</strong> <code>opencode/big-pickle</code>, <code>opencode/deepseek-v4.1-flash-free</code>, <code>opencode/mimo-v2.6-flash-free</code>, <code>opencode/nemotron-3.5-lightning-free</code>, and <code>opencode/flint-40b-free</code> work out of the box with zero paid API keys.</li>
+            <li><strong>Local Ollama:</strong> If Ollama is running on your system, you can use any local model (e.g. <code>ollama/qwen2.5-coder</code>) with the Custom Model option.</li>
+            <li><strong>Config File:</strong> Custom API keys and endpoints can be customized in <code>~/.config/opencode/opencode.jsonc</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send to Notion Integration Modal -->
+  <div class="modal-backdrop hidden" id="notion-push-modal">
+    <div class="modal-window cli-modal-window notion-modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="modal-file-icon">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span class="modal-filename">Send Clean AI Response to Notion</span>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-notion-modal" class="btn-icon btn-close" title="Close (Esc)">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-body cli-modal-body">
+        <div class="cli-info-section">
+          <h3>Notion Connection</h3>
+          <p class="cli-help-text">Export only the clean AI Markdown response as native Notion blocks. Token is saved locally in <code>localStorage</code>.</p>
+          <div class="notion-form-group">
+            <label for="notion-token-input" class="notion-field-label">Integration Token (API Key)</label>
+            <div class="notion-inline-row">
+              <input type="password" id="notion-token-input" class="custom-bin-input" placeholder="secret_... or ntn_...">
+              <button type="button" id="btn-load-notion-pages" class="btn btn-ghost btn-sm" title="Fetch accessible Notion pages">Load Pages</button>
+            </div>
+          </div>
+
+          <div class="notion-mode-tabs" role="tablist">
+            <button type="button" class="notion-mode-tab active" id="notion-mode-create" data-mode="create">Create New Page</button>
+            <button type="button" class="notion-mode-tab" id="notion-mode-append" data-mode="append">Append to Existing Page</button>
+          </div>
+
+          <div id="notion-create-panel">
+            <div class="notion-form-group">
+              <label for="notion-page-title-input" class="notion-field-label">Page Title</label>
+              <input type="text" id="notion-page-title-input" class="custom-bin-input" placeholder="AI Response Title">
+            </div>
+            <div class="notion-form-group">
+              <label for="notion-parent-select" class="notion-field-label">Parent Page / Database <span style="opacity:0.7">(Auto-detected if blank)</span></label>
+              <select id="notion-parent-select" class="custom-bin-input notion-select">
+                <option value="">Auto-detect accessible workspace page</option>
+              </select>
+              <input type="text" id="notion-parent-id-input" class="custom-bin-input" placeholder="Or paste Parent Page / Database ID manually">
+            </div>
+          </div>
+
+          <div id="notion-append-panel" class="hidden">
+            <div class="notion-form-group">
+              <label for="notion-target-search" class="notion-field-label">Filter Existing Pages</label>
+              <input type="text" id="notion-target-search" class="custom-bin-input" placeholder="Search loaded Notion pages...">
+            </div>
+            <div class="notion-form-group">
+              <label for="notion-target-select" class="notion-field-label">Target Notion Page</label>
+              <select id="notion-target-select" class="custom-bin-input notion-select">
+                <option value="">Click "Load Pages" to list accessible pages</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="notion-push-feedback" class="notion-push-feedback hidden"></div>
+          <div class="notion-modal-footer">
+            <button type="button" id="btn-confirm-push-notion" class="btn btn-primary btn-sm">Create Notion Page</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zero-dependency Frontend Logic -->
+  <script src="renderer.js"></script>
+</body>
+</html>
