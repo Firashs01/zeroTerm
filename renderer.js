@@ -34,6 +34,7 @@
     viewMode: 'rendered', // 'rendered' or 'raw'
     notionMode: 'create',
     notionPagesCache: [],
+    notionHasEnvToken: false,
 
     // Project Runner State
     isProjectRunning: false,
@@ -2018,15 +2019,17 @@
 
   async function loadNotionPages() {
     const token = (elements.notionTokenInput && elements.notionTokenInput.value.trim()) || '';
-    if (!token) {
+    if (!token && !state.notionHasEnvToken) {
       if (elements.notionPushFeedback) {
-        elements.notionPushFeedback.textContent = 'Enter your Notion Integration Token first to load accessible pages.';
+        elements.notionPushFeedback.textContent = 'Enter your Notion Integration Token (or set NOTION_API_KEY in .env) first to load accessible pages.';
         elements.notionPushFeedback.className = 'notion-push-feedback error';
       }
       return;
     }
 
-    localStorage.setItem('notion_integration_token', token);
+    if (token) {
+      localStorage.setItem('notion_integration_token', token);
+    }
     if (elements.btnLoadNotionPages) {
       elements.btnLoadNotionPages.disabled = true;
       elements.btnLoadNotionPages.textContent = 'Loading...';
@@ -2060,14 +2063,28 @@
     }
   }
 
-  function openNotionModal() {
+  async function openNotionModal() {
     if (!elements.notionPushModal) return;
+    let envConfig = { hasEnvToken: false, defaultParentPageId: '' };
+    if (window.electronAPI && window.electronAPI.getNotionConfig) {
+      try {
+        envConfig = (await window.electronAPI.getNotionConfig()) || envConfig;
+      } catch {
+        // Fallback to manual input if IPC fails
+      }
+    }
+    state.notionHasEnvToken = Boolean(envConfig.hasEnvToken);
+
     const savedToken = localStorage.getItem('notion_integration_token') || '';
     if (elements.notionTokenInput) {
       elements.notionTokenInput.value = savedToken;
+      elements.notionTokenInput.placeholder = state.notionHasEnvToken
+        ? 'Using NOTION_API_KEY from .env (leave blank or override)'
+        : 'ntn_... or secret_...';
     }
     if (elements.notionParentIdInput) {
-      elements.notionParentIdInput.value = localStorage.getItem('notion_parent_page_id') || '';
+      elements.notionParentIdInput.value =
+        localStorage.getItem('notion_parent_page_id') || envConfig.defaultParentPageId || '';
     }
     if (elements.notionPageTitleInput) {
       elements.notionPageTitleInput.value = getDefaultNotionTitle();
@@ -2082,7 +2099,7 @@
     setNotionMode('create');
     elements.notionPushModal.classList.remove('hidden');
 
-    if (savedToken && state.notionPagesCache.length === 0) {
+    if ((savedToken || state.notionHasEnvToken) && state.notionPagesCache.length === 0) {
       loadNotionPages();
     }
   }
@@ -2096,15 +2113,17 @@
     if (!cleanMarkdown) return;
 
     const token = (elements.notionTokenInput && elements.notionTokenInput.value.trim()) || '';
-    if (!token) {
+    if (!token && !state.notionHasEnvToken) {
       if (elements.notionPushFeedback) {
-        elements.notionPushFeedback.textContent = 'Please provide your Notion Integration Token (API Key).';
+        elements.notionPushFeedback.textContent = 'Please provide your Notion Integration Token (API Key) or set NOTION_API_KEY in .env.';
         elements.notionPushFeedback.className = 'notion-push-feedback error';
       }
       return;
     }
 
-    localStorage.setItem('notion_integration_token', token);
+    if (token) {
+      localStorage.setItem('notion_integration_token', token);
+    }
 
     let parentPageId = (elements.notionParentIdInput && elements.notionParentIdInput.value.trim()) || '';
     let parentType = 'page';

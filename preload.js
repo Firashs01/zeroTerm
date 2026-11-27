@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   stopAction: () => ipcRenderer.invoke('opencode:stop'),
 
   // Notion API Integration
+  getNotionConfig: () => ipcRenderer.invoke('notion:getConfig'),
   listNotionPages: (params) => ipcRenderer.invoke('notion:listPages', params),
   pushToNotion: (params) => ipcRenderer.invoke('notion:pushPage', params),
 

@@ -5,6 +5,58 @@ const os = require('node:os');
 const https = require('node:https');
 const { spawn, execSync } = require('node:child_process');
 
+/**
+ * Load environment variables from local .env files (.env.local overrides .env)
+ * without overriding variables already set in the process environment.
+ */
+function loadLocalEnv() {
+  const preExistingKeys = new Set(Object.keys(process.env));
+  const envFiles = [
+    path.join(__dirname, '.env'),
+    path.join(__dirname, '.env.local')
+  ];
+
+  for (const envPath of envFiles) {
+    if (!fs.existsSync(envPath)) continue;
+    try {
+      const content = fs.readFileSync(envPath, 'utf8');
+      for (const rawLine of content.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+
+        const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+        if (!match) continue;
+
+        const key = match[1];
+        if (preExistingKeys.has(key)) continue;
+
+        let value = match[2].trim();
+        if (
+          (value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'"))
+        ) {
+          const quote = value[0];
+          value = value.slice(1, -1);
+          if (quote === '"') {
+            value = value.replace(/\\n/g, '\n').replace(/\\r/g, '\r');
+          }
+        } else {
+          const commentIdx = value.indexOf(' #');
+          if (commentIdx !== -1) {
+            value = value.slice(0, commentIdx).trim();
+          }
+        }
+
+        process.env[key] = value;
+      }
+    } catch (err) {
+      console.warn(`[env] Failed to read ${envPath}:`, err.message);
+    }
+  }
+}
+
+loadLocalEnv();
+
 // Active child process trackers
 let activeOpenCodeProcess = null;
 let activeProjectProcess = null;
@@ -2162,11 +2214,21 @@ function registerIpcHandlers() {
     return { success: true };
   }
 
+  function getEnvNotionToken() {
+    const raw = (process.env.NOTION_API_KEY || process.env.NOTION_TOKEN || '').trim();
+    if (!raw || raw === 'your_notion_secret_token_here') return '';
+    return raw;
+  }
+
+  function getEnvNotionParentId() {
+    return (process.env.NOTION_PARENT_PAGE_ID || '').trim();
+  }
+
   /**
    * Resolve a Notion Parent Page ID from an explicit value or via Notion Search API.
    */
   async function resolveNotionParentPageId(authToken, explicitParentId) {
-    const rawId = (explicitParentId || process.env.NOTION_PARENT_PAGE_ID || '').trim();
+    const rawId = (explicitParentId || getEnvNotionParentId()).trim();
     if (rawId) {
       return { parentId: rawId.replace(/-/g, '') };
     }
@@ -2196,9 +2258,17 @@ function registerIpcHandlers() {
     return { parentId: targetPage.id.replace(/-/g, '') };
   }
 
+  // Report whether Notion credentials are configured in .env (never expose raw secret to renderer)
+  ipcMain.handle('notion:getConfig', async () => {
+    return {
+      hasEnvToken: Boolean(getEnvNotionToken()),
+      defaultParentPageId: getEnvNotionParentId()
+    };
+  });
+
   // List accessible Notion pages & databases for the export modal
   ipcMain.handle('notion:listPages', async (event, { token, query }) => {
-    const authToken = (token || process.env.NOTION_API_KEY || process.env.NOTION_TOKEN || '').trim();
+    const authToken = (token || getEnvNotionToken()).trim();
     if (!authToken) {
       return { error: 'Notion API Key (Integration Token) is required.' };
     }
@@ -2237,7 +2307,7 @@ function registerIpcHandlers() {
 
   // Push or Append Clean Markdown Report to Notion API
   ipcMain.handle('notion:pushPage', async (event, { token, mode, parentPageId, parentType, targetPageId, title, markdown }) => {
-    const authToken = (token || process.env.NOTION_API_KEY || process.env.NOTION_TOKEN || '').trim();
+    const authToken = (token || getEnvNotionToken()).trim();
     if (!authToken) {
       return { error: 'Notion API Key (Integration Token) is required.' };
     }
